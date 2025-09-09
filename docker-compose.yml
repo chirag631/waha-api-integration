@@ -1,0 +1,80 @@
+services:
+  db:
+    image: postgres:15
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: multitenant_messaging
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  waha:
+    image: devlikeapro/waha:latest
+    platform: linux/amd64
+    restart: always
+    ports:
+      - "3001:3000"
+    environment:
+      WAHA_API_KEY: secure-waha-api-key-2024
+      WAHA_PRINT_QR: "true"
+      WAHA_LOG_LEVEL: info
+      WAHA_DASHBOARD_ENABLED: "true"
+      WAHA_SWAGGER_ENABLED: "true"
+    volumes:
+      - waha_sessions:/app/sessions
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  api:
+    build:
+      context: .
+      target: dev
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_USERNAME: postgres
+      DATABASE_PASSWORD: postgres123
+      DATABASE_NAME: multitenant_messaging
+      JWT_SECRET: jwt-super-secret-key-2024-change-in-production
+      JWT_REFRESH_SECRET: jwt-refresh-super-secret-key-2024-change-in-production
+      JWT_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      WAHA_URL: http://waha:3000
+      WAHA_API_KEY: secure-waha-api-key-2024
+      WEBHOOK_SECRET: webhook-secret-token-2024-change-in-production
+      CORS_ORIGIN: http://localhost:3000,http://localhost:3001
+      THROTTLE_TTL: 60
+      THROTTLE_LIMIT: 100
+    volumes:
+      - .:/usr/src/app
+      - /usr/src/app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+      waha:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  postgres_data:
+  waha_sessions:

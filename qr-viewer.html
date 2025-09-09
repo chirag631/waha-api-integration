@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp QR Code Viewer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #128C7E;
+            margin-bottom: 20px;
+            font-size: 2rem;
+        }
+
+        .input-section {
+            margin: 30px 0;
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            padding: 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            resize: vertical;
+        }
+
+        button {
+            background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 10px;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(37, 211, 102, 0.3);
+        }
+
+        .qr-display {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            border: 3px solid #25D366;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .qr-code {
+            max-width: 300px;
+            width: 100%;
+            height: auto;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .instructions {
+            background: #e3f2fd;
+            border: 1px solid #90caf9;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            color: #1565c0;
+            text-align: left;
+        }
+
+        .instructions h3 {
+            margin-bottom: 15px;
+            color: #0d47a1;
+            text-align: center;
+        }
+
+        .instructions ol {
+            margin-left: 20px;
+        }
+
+        .instructions li {
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+
+        .error {
+            color: #dc3545;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .success {
+            color: #155724;
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📱 WhatsApp QR Code Viewer</h1>
+        
+        <div class="instructions">
+            <h3>How to Use</h3>
+            <ol>
+                <li>Go to Swagger UI: <strong>http://localhost:3000/api/docs</strong></li>
+                <li>Login and get JWT token</li>
+                <li>Create and start a WhatsApp session</li>
+                <li>Get QR code from <code>GET /api/waha/sessions/{id}/qr</code></li>
+                <li>Copy the entire <strong>qrCode</strong> value (starts with data:image/png;base64,)</li>
+                <li>Paste it in the text area below and click "Show QR Code"</li>
+                <li>Scan with WhatsApp mobile app</li>
+            </ol>
+        </div>
+
+        <div class="input-section">
+            <h3>Paste QR Code Data URL Here:</h3>
+            <textarea 
+                id="qrInput" 
+                placeholder="Paste the qrCode value from Swagger response here (starts with data:image/png;base64,...)">
+            </textarea>
+            <br>
+            <button onclick="showQR()">Show QR Code</button>
+            <button onclick="clearQR()">Clear</button>
+        </div>
+
+        <div class="qr-display" id="qrDisplay">
+            <p style="color: #666;">QR code will appear here after pasting the data URL above</p>
+        </div>
+
+        <div class="instructions">
+            <h3>📱 How to Scan with WhatsApp</h3>
+            <ol>
+                <li><strong>Open WhatsApp</strong> on your mobile phone</li>
+                <li>Go to <strong>Settings</strong> → <strong>Linked Devices</strong></li>
+                <li>Tap <strong>"Link a Device"</strong></li>
+                <li><strong>Scan this QR code</strong> with your phone's camera</li>
+                <li>Wait for the connection to be established</li>
+            </ol>
+            <p><strong>Note:</strong> QR codes expire after 2 minutes. Get a new one if needed.</p>
+        </div>
+    </div>
+
+    <script>
+        function showQR() {
+            const input = document.getElementById('qrInput');
+            const display = document.getElementById('qrDisplay');
+            const qrData = input.value.trim();
+
+            // Clear previous content
+            display.innerHTML = '';
+
+            if (!qrData) {
+                display.innerHTML = '<div class="error">Please paste the QR code data URL first</div>';
+                return;
+            }
+
+            if (!qrData.startsWith('data:image/png;base64,')) {
+                display.innerHTML = '<div class="error">Invalid QR code format. Make sure you copied the complete qrCode value from Swagger response.</div>';
+                return;
+            }
+
+            try {
+                const img = document.createElement('img');
+                img.src = qrData;
+                img.className = 'qr-code';
+                img.alt = 'WhatsApp QR Code';
+                
+                img.onload = function() {
+                    display.innerHTML = '<div class="success">✅ QR Code loaded successfully! Scan with WhatsApp mobile app.</div>';
+                    display.appendChild(img);
+                };
+                
+                img.onerror = function() {
+                    display.innerHTML = '<div class="error">Failed to load QR code. Please check the data URL format.</div>';
+                };
+                
+            } catch (error) {
+                display.innerHTML = '<div class="error">Error displaying QR code: ' + error.message + '</div>';
+            }
+        }
+
+        function clearQR() {
+            document.getElementById('qrInput').value = '';
+            document.getElementById('qrDisplay').innerHTML = '<p style="color: #666;">QR code will appear here after pasting the data URL above</p>';
+        }
+
+        // Auto-show QR if data is pasted
+        document.getElementById('qrInput').addEventListener('paste', function() {
+            setTimeout(showQR, 100);
+        });
+    </script>
+</body>
+</html>
